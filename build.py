@@ -9,7 +9,7 @@ from PIL import Image
 
 SITE = os.path.dirname(os.path.abspath(__file__))
 NAME = "Zining Liu"
-ASSET_V = "6"   # bump when an image is replaced, to bypass browser caches
+ASSET_V = "7"   # bump when an image is replaced, to bypass browser caches
 
 NAV = [
     ("liweaving.html",    "01 LiWeaving"),
