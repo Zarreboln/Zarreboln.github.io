@@ -279,3 +279,125 @@ idx.append(FOOT)
 open(os.path.join(SITE, "index.html"), "w").write("\n".join(idx))
 
 print("built: index.html, " + ", ".join(p["slug"] for p in ENTRIES))
+
+
+# -------------------------------------------------------------------- book
+# book.html: the whole site as a page-turning book. Every plate image is an
+# InDesign spread, so it is cut at the fold: left half on a verso, right half
+# on a recto. Text pages (cover, contents, project openers) are set in HTML.
+# Page 0 is the cover (a recto); even indices are rectos, odd are versos.
+def _img_page(key, side, alt):
+    return ('<div class="pg pg--img" data-src="assets/pages/%s.jpg?v=%s" data-side="%s" '
+            'role="img" aria-label="%s"></div>' % (key, ASSET_V, side, e(alt)))
+
+
+def _folio(n, run):
+    return '<div class="pg__foot"><span>%s</span><span>%d</span></div>' % (e(run), n)
+
+
+def build_book():
+    pages = []                       # list of HTML strings, one per page
+    opener_at = {}                   # project slug -> page index of its opener
+
+    # 0 cover
+    covers = "".join('<img src="assets/cards/%s?v=%s" alt="" width="1200" height="1200">'
+                     % (p["card"], ASSET_V) for p in ENTRIES)
+    pages.append("""<div class="pg pg--cover">
+  <p class="pg__eyebrow">Portfolio</p>
+  <h1>Zining Liu</h1>
+  <div class="cover__grid">%s</div>
+  <div class="cover__foot"><span>Selected Works<br>2021&ndash;2026</span><span>SMArchS Computation<br>MIT</span></div>
+</div>""" % covers)
+    # 1 inside cover: about
+    pages.append("""<div class="pg pg--text">
+  <p class="pg__eyebrow">About</p>
+  <p class="about">I'm a SMArchS Computation student at MIT. My research focuses on artificial intelligence and computational design, with interests in multimodal learning, vision-language models, and agentic systems. I investigate how multimodal information can be integrated to model complex real-world environments and support design decision-making.</p>
+  <p class="about__contact"><a href="mailto:ziningl@mit.edu">ziningl@mit.edu</a></p>
+</div>""")
+    # 2 contents (filled in after page numbers are known)
+    pages.append(None)
+
+    for p in ENTRIES:
+        if len(pages) % 2 == 0:      # opener must start on a verso
+            pages.append('<div class="pg pg--blank"></div>')
+        opener_at[p["slug"]] = len(pages)
+        meta = "".join("<dt>%s</dt><dd>%s</dd>" % (e(k), v) for k, v in p["meta"])
+        pages.append("""<div class="pg pg--text pg--opener">
+  <p class="opener__num">%s</p>
+  <img class="opener__img" src="assets/cards/%s?v=%s" alt="" width="1200" height="1200">
+  <h2>%s</h2>
+  <p class="opener__sub">%s</p>
+  <dl>%s</dl>
+  %s
+</div>""" % (p["num"], p["card"], ASSET_V, e(p["title"]), e(p["sub"]), meta, _folio(len(pages), p["title"])))
+        first_plate = len(pages) + 1
+        items = "".join('<li><span>%s</span><span>%d</span></li>' % (e(lbl), first_plate + 2 * k)
+                        for k, (_, lbl, _) in enumerate(p["plates"]))
+        body = "".join("<p>%s</p>" % e(t) for t in p["abstract"])
+        pages.append("""<div class="pg pg--text pg--abstract">
+  <p class="pg__eyebrow">Abstract</p>
+  <div class="abstract">%s</div>
+  <ol class="pl-list">%s</ol>
+  %s
+</div>""" % (body, items, _folio(len(pages), p["title"])))
+        for pg, lbl, cap in p["plates"]:
+            key = "p%02d" % pg if isinstance(pg, int) else pg
+            alt = "%s, %s: %s" % (p["title"], lbl, cap)
+            pages.append(_img_page(key, "L", alt + " (left half)"))
+            pages.append(_img_page(key, "R", alt + " (right half)"))
+
+    # contents
+    rows = "".join("""<li><a href="#%d" data-go="%d"><span class="toc__num">%s</span>
+      <span class="toc__t">%s<em>%s</em></span><span class="toc__pg">%d</span></a></li>"""
+                   % (opener_at[p["slug"]], opener_at[p["slug"]], p["num"], e(p["title"]),
+                      e(p["sub"]), opener_at[p["slug"]]) for p in ENTRIES)
+    pages[2] = """<div class="pg pg--text">
+  <p class="pg__eyebrow">Contents</p>
+  <ol class="toc">%s</ol>
+</div>""" % rows
+
+    # colophon on a verso, then pad so the back cover is the last verso
+    if len(pages) % 2 == 0:
+        pages.append('<div class="pg pg--blank"></div>')
+    pages.append("""<div class="pg pg--text pg--colophon">
+  <p class="pg__eyebrow">Contact</p>
+  <p><a href="mailto:ziningl@mit.edu">ziningl@mit.edu</a></p>
+  <p class="colophon__small">&copy; Zining Liu 2021&ndash;2026. All rights reserved.<br>Set in Inter Tight.</p>
+</div>""")
+    pages.append('<div class="pg pg--blank"></div>')
+    pages.append("""<div class="pg pg--back"><p>Zining Liu</p><p><a href="mailto:ziningl@mit.edu">ziningl@mit.edu</a></p></div>""")
+    assert len(pages) % 2 == 0
+
+    leaves = []
+    for i in range(0, len(pages), 2):
+        leaves.append('      <div class="leaf">\n        <div class="face face--front">%s</div>\n'
+                      '        <div class="face face--back">%s</div>\n      </div>' % (pages[i], pages[i + 1]))
+
+    doc = [head("Zining Liu — Portfolio Book",
+                "Selected works of 2021–2026 by Zining Liu, as a page-turning book.")]
+    doc[0] = doc[0].replace('<link rel="stylesheet" href="assets/css/site.css">',
+                            '<link rel="stylesheet" href="assets/css/site.css">\n'
+                            '<link rel="stylesheet" href="assets/css/book.css?v=%s">' % ASSET_V)
+    doc.append("""<main class="bk">
+  <div class="bk__stage">
+    <div class="bk__book" id="book" aria-label="Portfolio book" tabindex="0">
+%s
+    </div>
+  </div>
+  <nav class="bk__bar" aria-label="Book controls">
+    <button type="button" data-act="prev" aria-label="Previous page">&larr; Prev</button>
+    <button type="button" data-act="toc">Contents</button>
+    <span class="bk__folio" aria-live="polite"></span>
+    <button type="button" data-act="full">Full screen</button>
+    <button type="button" data-act="next" aria-label="Next page">Next &rarr;</button>
+  </nav>
+</main>
+<script src="assets/js/book.js?v=%s"></script>
+</body>
+</html>
+""" % ("\n".join(leaves), ASSET_V))
+    open(os.path.join(SITE, "book.html"), "w").write("\n".join(doc))
+    print("built: book.html (%d pages, %d leaves)" % (len(pages), len(leaves)))
+
+
+build_book()

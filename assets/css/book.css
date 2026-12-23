@@ -1,0 +1,146 @@
+/* Portfolio book (book.html) — page-turning reader in the spirit of a
+   magazine viewer. Each .leaf is one sheet hinged on the spine; its front
+   face is a recto, its back face the following verso. */
+
+body:has(.bk){background:#ecebe8; overflow:hidden}
+.bk{
+  --bw:min(94vw, calc((100svh - var(--bar) - 108px) * 1.5));
+  height:calc(100svh - var(--bar));
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:22px; user-select:none; -webkit-user-select:none; touch-action:pan-y pinch-zoom;
+}
+.bk__stage{width:var(--bw); aspect-ratio:3/2; position:relative}
+.bk__book{
+  position:absolute; inset:0; outline:none;
+  transition:transform .6s cubic-bezier(.3,.7,.2,1);
+}
+.bk__book.is-closed-front{transform:translateX(-25%)}
+.bk__book.is-closed-back{transform:translateX(25%)}
+
+.leaf{
+  position:absolute; top:0; left:50%; width:50%; height:100%;
+  transform-origin:left center; transform-style:preserve-3d;
+  transform:perspective(2600px) rotateY(0deg);
+  transition:transform .8s cubic-bezier(.45,.05,.25,1);
+  cursor:pointer;
+}
+.leaf.is-flipped{transform:perspective(2600px) rotateY(-180deg)}
+.face{
+  position:absolute; inset:0; overflow:hidden; background:#fff;
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+}
+/* one shadow per visible half, drawn under the leaves (stacked leaves would
+   otherwise multiply their shadows) */
+.bk__book::before,.bk__book::after{
+  content:""; position:absolute; top:0; bottom:0; width:50%; z-index:0;
+  box-shadow:0 1px 2px rgba(0,0,0,.08), 0 18px 40px -18px rgba(0,0,0,.35);
+  background:#fff; transition:opacity .3s;
+}
+.bk__book::before{left:0}
+.bk__book::after{right:0}
+.bk__book.is-closed-front::before,.bk__book.is-closed-back::after{opacity:0}
+.leaf.is-turning .face, .leaf[style*="transition: none"] .face{box-shadow:0 10px 30px -14px rgba(0,0,0,.3)}
+.face--back{transform:rotateY(180deg)}
+/* gutter shading on the spine side of every page */
+.face::before{
+  content:""; position:absolute; top:0; bottom:0; width:9%; z-index:2; pointer-events:none;
+}
+.face--front::before{left:0; background:linear-gradient(90deg, rgba(0,0,0,.13), rgba(0,0,0,.03) 45%, transparent)}
+.face--back::before{right:0; background:linear-gradient(270deg, rgba(0,0,0,.13), rgba(0,0,0,.03) 45%, transparent)}
+/* light that sweeps over a page while it turns */
+.face::after{
+  content:""; position:absolute; inset:0; z-index:3; pointer-events:none; opacity:0;
+  background:linear-gradient(90deg, rgba(0,0,0,.22), rgba(0,0,0,0) 70%);
+}
+.face--back::after{background:linear-gradient(270deg, rgba(0,0,0,.22), rgba(0,0,0,0) 70%)}
+.leaf.is-turning .face::after{animation:bk-shade .8s ease}
+@keyframes bk-shade{0%{opacity:0}50%{opacity:1}100%{opacity:0}}
+/* cover and back cover sit alone: no gutter shading */
+.leaf:first-child .face--front::before, .leaf:last-child .face--back::before{display:none}
+
+/* --------------------------------------------------------------- pages */
+.pg{position:absolute; inset:0; container-type:size}
+.pg--img{background:#fff no-repeat; background-size:200% 100%}
+.pg--img[data-side="L"]{background-position:0 0}
+.pg--img[data-side="R"]{background-position:100% 0}
+
+.pg--text,.pg--cover,.pg--back{padding:9cqw 9cqw 8cqw; display:flex; flex-direction:column}
+.pg__eyebrow{margin:0 0 6cqw; font-size:2.3cqw; font-weight:600; letter-spacing:.08em; text-transform:uppercase}
+.pg__foot{
+  position:absolute; left:9cqw; right:9cqw; bottom:5cqw;
+  display:flex; justify-content:space-between; font-size:1.9cqw; color:var(--ink-3);
+}
+.face--back .pg__foot{flex-direction:row-reverse}
+
+.pg--cover h1{font-size:11cqw; font-weight:500; letter-spacing:-.035em; line-height:1}
+.cover__grid{
+  margin:auto 0; width:62cqw; display:grid; grid-template-columns:1fr 1fr; gap:2.4cqw;
+}
+.cover__grid img{width:100%; height:auto; aspect-ratio:1; object-fit:cover; border:1px solid var(--hair)}
+.cover__foot{display:flex; justify-content:space-between; font-size:2.3cqw; line-height:1.35; border-top:1px solid var(--ink); padding-top:2.4cqw}
+
+.about{margin:auto 0 0; font-size:3.3cqw; line-height:1.55; text-align:justify; hyphens:auto}
+.about__contact{margin:4cqw 0 0; font-size:2.4cqw}
+.pg a{text-decoration:underline; text-underline-offset:.3em; text-decoration-thickness:1px; text-decoration-color:#bbb}
+
+.toc{list-style:none; margin:0; padding:0; border-top:1px solid var(--ink)}
+.toc li{border-bottom:1px solid var(--rule)}
+.toc a{display:grid; grid-template-columns:9cqw 1fr auto; gap:2cqw; padding:3.4cqw 0; text-decoration:none; align-items:baseline}
+.toc a:hover .toc__t{text-decoration:underline; text-underline-offset:.25em; text-decoration-thickness:1px}
+.toc__num,.toc__pg{font-size:2.3cqw; color:var(--ink-3); font-variant-numeric:tabular-nums}
+.toc__t{font-size:3.4cqw; font-weight:500; letter-spacing:-.01em; line-height:1.2}
+.toc__t em{display:block; margin-top:.8cqw; font-size:2.45cqw; font-weight:400; color:var(--ink-2)}
+
+.opener__num{margin:0; font-size:16cqw; font-weight:300; letter-spacing:-.04em; line-height:1}
+.opener__img{width:44cqw; height:auto; aspect-ratio:1; object-fit:cover; margin-top:5cqw; border:1px solid var(--hair)}
+.pg--opener h2{margin-top:auto; font-size:6.4cqw; font-weight:500; letter-spacing:-.025em}
+.opener__sub{margin:2cqw 0 0; font-size:2.8cqw; font-style:italic; line-height:1.4}
+.pg--opener dl{
+  margin:6cqw 0 6cqw; padding-top:3cqw; border-top:1px solid var(--ink);
+  display:grid; grid-template-columns:auto 1fr; gap:1.4cqw 4cqw; font-size:2.45cqw; line-height:1.45;
+}
+.pg--opener dt{font-weight:600}
+.pg--opener dd{margin:0; color:var(--ink-2)}
+
+.pg--abstract .pg__eyebrow{margin-bottom:4cqw}
+.abstract p{margin:0 0 1.1em; font-size:2.6cqw; line-height:1.55; text-align:justify; hyphens:auto}
+.pl-list{list-style:none; margin:auto 0 6cqw; padding:2.4cqw 0 0; border-top:1px solid var(--ink); font-size:2.35cqw}
+.pl-list li{display:flex; justify-content:space-between; padding:.55cqw 0; color:var(--ink-2)}
+.pl-list li span:last-child{color:var(--ink-3); font-variant-numeric:tabular-nums}
+
+.pg--colophon p{margin:0 0 2cqw; font-size:3cqw}
+.pg--colophon .colophon__small{margin-top:auto; font-size:2cqw; color:var(--ink-3); line-height:1.5}
+.pg--back{justify-content:flex-end; align-items:flex-start; background:#111; color:#fff}
+.pg--back p{margin:0; font-size:3cqw}
+.pg--back p:first-child{font-weight:700; letter-spacing:.04em; text-transform:uppercase}
+.pg--back a{text-decoration-color:#666}
+
+/* ----------------------------------------------------------- controls */
+.bk__bar{display:flex; align-items:center; gap:clamp(8px,2vw,22px); font-size:13px}
+.bk__bar button{
+  font:inherit; color:var(--ink-2); background:none; border:1px solid transparent;
+  padding:6px 10px; cursor:pointer;
+}
+.bk__bar button:hover{color:var(--ink); border-color:#cfcfcc}
+.bk__bar button:disabled{opacity:.3; cursor:default; border-color:transparent}
+.bk__folio{min-width:9em; text-align:center; color:var(--ink-3); font-variant-numeric:tabular-nums}
+
+.bk:fullscreen{height:100vh; background:#ecebe8; --bw:min(96vw, calc((100vh - 80px) * 1.5))}
+
+/* --------------------------------- phones: one page at a time, same leaves */
+@media (max-width:760px), (max-aspect-ratio:1/1){
+  .bk{--bw:min(92vw, calc((100svh - var(--bar) - 96px) * .75))}
+  .bk__stage{aspect-ratio:3/4; overflow:hidden}
+  .bk__book, .bk__book.is-closed-front, .bk__book.is-closed-back{transform:none}
+  .leaf{left:0; width:100%; transition:none; transform:none}
+  .face{transition:opacity .35s ease; box-shadow:0 10px 30px -12px rgba(0,0,0,.28)}
+  .face--back{transform:none}
+  .face::before{display:none}
+  .face{opacity:0; pointer-events:none}
+  .face.is-current{opacity:1; pointer-events:auto}
+  .bk__bar [data-act="full"]{display:none}
+}
+@media (max-width:760px), (max-aspect-ratio:1/1){
+  .bk__book::before{display:none}
+  .bk__book::after,.bk__book.is-closed-back::after{width:100%; opacity:1}
+}
