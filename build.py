@@ -8,7 +8,7 @@ import os, html, json
 
 SITE = os.path.dirname(os.path.abspath(__file__))
 NAME = "Zining Liu"
-ASSET_V = "8"   # bump when an image is replaced, to bypass browser caches
+ASSET_V = "9"   # bump when an image is replaced, to bypass browser caches
 
 NAV = [
     ("liweaving.html",    "01 LiWeaving"),

@@ -97,3 +97,5 @@ body:has(.bk){background:#ecebe8; overflow:hidden}
   .bk{--bw:min(92vw, calc((100svh - var(--bar) - 170px) * .75))}
   .bk__title{flex-direction:column; gap:2px; font-size:16px}
 }
+
+body.is-leaving .bk{opacity:0; transition:opacity .18s ease}

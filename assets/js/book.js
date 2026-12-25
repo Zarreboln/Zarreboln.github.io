@@ -69,12 +69,25 @@
   function update() {
     var plate = single.matches ? (pos + 1) >> 1 : cur;
     folio.textContent = (labels[plate - 1] || '') + '   ' + plate + ' / ' + K;
-    btnPrev.disabled = single.matches ? pos <= 1 : cur <= 1;
-    btnNext.disabled = single.matches ? pos >= P - 2 : cur >= K;
+    btnPrev.setAttribute('aria-label', atStart() ? 'Previous project' : 'Previous spread');
+    btnNext.setAttribute('aria-label', atEnd() ? 'Next project' : 'Next spread');
     history.replaceState(null, '', '#' + plate);
   }
-  function next() { single.matches ? show(pos + 1) : turn(cur + 1); }
-  function prev() { single.matches ? show(pos - 1) : turn(cur - 1); }
+  /* past either end of the book: go to the neighbouring project's book
+     (arriving on its last spread when going backwards) */
+  var linkPrev = document.querySelector('.bk__proj:not(.bk__proj--r)');
+  var linkNext = document.querySelector('.bk__proj--r');
+  function leave(a, toEnd) {
+    if (!a) return;
+    var href = a.getAttribute('href');
+    if (toEnd && href.indexOf('#') < 0) href += '#last';
+    document.body.classList.add('is-leaving');
+    setTimeout(function () { location.href = href; }, 180);
+  }
+  function atStart() { return single.matches ? pos <= 1 : cur <= 1; }
+  function atEnd() { return single.matches ? pos >= P - 2 : cur >= K; }
+  function next() { if (atEnd()) return leave(linkNext, false); single.matches ? show(pos + 1) : turn(cur + 1); }
+  function prev() { if (atStart()) return leave(linkPrev, true); single.matches ? show(pos - 1) : turn(cur - 1); }
   function setMode() {
     if (single.matches) show(2 * cur - 1);
     else {
@@ -119,7 +132,7 @@
     var dx = ev.clientX - d.x, quick = Date.now() - d.t < 300;
     if (!d.moved) { d.right ? next() : prev(); return; }
     if (single.matches) { if (Math.abs(dx) > 40) dx < 0 ? next() : prev(); return; }
-    if (!d.leaf) return;
+    if (!d.leaf) { if (Math.abs(dx) > 40) dx < 0 ? next() : prev(); return; }
     var commit = d.right ? (d.f > 0.35 || (quick && dx < -30)) : (d.f < 0.65 || (quick && dx > 30));
     release(d.leaf);
     if (commit) {
@@ -136,13 +149,16 @@
     else if (ev.key === 'Home') single.matches ? show(1) : turn(1);
     else if (ev.key === 'End') single.matches ? show(P - 2) : turn(K);
   });
+  window.addEventListener('pageshow', function () { document.body.classList.remove('is-leaving'); });
   btnPrev.addEventListener('click', prev);
   btnNext.addEventListener('click', next);
   single.addEventListener('change', setMode);
 
   /* start at #plate if given */
-  var start = parseInt((location.hash || '').slice(1), 10);
+  var h = (location.hash || '').slice(1);
+  var start = h === 'last' ? K : parseInt(h, 10);
   start = isNaN(start) ? 1 : Math.max(1, Math.min(K, start));
+  if (h === 'last' && single.matches) { show(P - 2); return; }
   if (single.matches) show(2 * start - 1);
   else { cur = start; stack(); settle(); }
 })();
